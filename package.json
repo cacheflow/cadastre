@@ -1,0 +1,39 @@
+{
+  "name": "cadastre",
+  "version": "0.1.0",
+  "description": "Keyless multi-city Building Dossier MCP server over Streamable HTTP",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.scripts.json --noEmit",
+    "parcels:download": "tsx scripts/download-maris-parcels.ts",
+    "parcels:upload": "tsx scripts/upload-parcels-supabase.ts",
+    "msdh:scrape": "tsx scripts/scrape-msdh-facilities.ts",
+    "msdh:upload": "tsx scripts/upload-msdh-supabase.ts",
+    "db:migrate": "node --import tsx scripts/migrate.ts",
+    "test:db": "node --import tsx --test scripts/parcel-store.test.ts scripts/drizzle.test.ts",
+    "db:check": "node --import tsx scripts/check-db.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.17.0",
+    "drizzle-orm": "^0.45.4",
+    "express": "^5.1.0",
+    "pg": "^8.14.1",
+    "proj4": "^2.15.0",
+    "shapefile": "^0.6.6",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.3",
+    "@types/geojson": "^7946.0.16",
+    "@types/node": "^22.15.0",
+    "@types/pg": "^8.11.11",
+    "@types/proj4": "^2.5.6",
+    "@types/shapefile": "^0.6.4",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3"
+  }
+}
