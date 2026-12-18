@@ -1,4 +1,4 @@
-import type {SectionResult } from "../types.js";
+import type { SectionResult } from "../types.js";
 
 export const getSettled = <T>(
   result: PromiseSettledResult<SectionResult<T>>,
@@ -17,4 +17,4 @@ export const getSettled = <T>(
         ? result.reason.message
         : String(result.reason),
   };
-}
+};

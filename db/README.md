@@ -61,9 +61,9 @@ Without `TEST_DATABASE_URL`, transaction-control tests run and the real database
 `src/db/schema.ts` maps the tables after migrations 001 and 002. `src/db/client.ts` creates a Drizzle client over a small `pg` pool. Create one client per server process and close it on shutdown; do not create a new pool per request. Importing these modules does not open a connection or run migrations.
 
 ```ts
-import { and, eq } from 'drizzle-orm';
-import { createDatabase } from './src/db/client.js';
-import { dataSources, parcels } from './src/db/schema.js';
+import { and, eq } from "drizzle-orm";
+import { createDatabase } from "./src/db/client.js";
+import { dataSources, parcels } from "./src/db/schema.js";
 
 const connection = createDatabase(); // DATABASE_URL from your environment
 try {
@@ -71,13 +71,15 @@ try {
     .select({ id: parcels.id, address: parcels.normalizedAddress })
     .from(parcels)
     .innerJoin(dataSources, eq(parcels.sourceId, dataSources.id))
-    .where(and(
-      eq(dataSources.sourceKey, 'maris-hinds-parcels'),
-      eq(parcels.normalizedAddress, '1 MAIN ST'),
-      eq(parcels.isActive, true),
-    ));
+    .where(
+      and(
+        eq(dataSources.sourceKey, "maris-hinds-parcels"),
+        eq(parcels.normalizedAddress, "1 MAIN ST"),
+        eq(parcels.isActive, true),
+      ),
+    );
   // PostgreSQL bigint IDs are JS bigint; convert to strings before JSON/MCP output.
-  console.log(records.map(row => ({ ...row, id: row.id.toString() })));
+  console.log(records.map((row) => ({ ...row, id: row.id.toString() })));
 } finally {
   await connection.close();
 }

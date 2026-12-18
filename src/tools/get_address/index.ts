@@ -38,16 +38,23 @@ export const getAddressHandler = async (
   const resolved = await geocodeAddress(address);
   const city = findCity(resolved.city, resolved.state, resolved.countyFips);
 
-  const [floodRes, waterRes, parcelRes, vioRes, req311Res, permitRes, healthRes] =
-    await Promise.allSettled([
-      fetchFloodRisk(resolved),
-      fetchWaterSystem(resolved),
-      fetchParcel(resolved, city),
-      fetchViolations(resolved, city, "all"),
-      fetch311(resolved, city, lookbackMonths),
-      fetchPermits(resolved, city),
-      fetchHealthInspections(resolved, city),
-    ]);
+  const [
+    floodRes,
+    waterRes,
+    parcelRes,
+    vioRes,
+    req311Res,
+    permitRes,
+    healthRes,
+  ] = await Promise.allSettled([
+    fetchFloodRisk(resolved),
+    fetchWaterSystem(resolved),
+    fetchParcel(resolved, city),
+    fetchViolations(resolved, city, "all"),
+    fetch311(resolved, city, lookbackMonths),
+    fetchPermits(resolved, city),
+    fetchHealthInspections(resolved, city),
+  ]);
 
   const parcel = getSettled(parcelRes, "parcels");
   const violations = getSettled(vioRes, "violations");
@@ -55,39 +62,58 @@ export const getAddressHandler = async (
   const permits = getSettled(permitRes, "permits");
   const healthInspections = getSettled(healthRes, "health_inspections");
 
-  const sections = [parcel, violations, serviceRequests311, permits, healthInspections];
+  const sections = [
+    parcel,
+    violations,
+    serviceRequests311,
+    permits,
+    healthInspections,
+  ];
   const coverage: BuildingReport["coverage"] = getCoverage(sections);
+
+
+  const mapFloodRisk = (floodRes: PromiseSettledResult<any>) => {
+    if (floodRes.status === "fulfilled") {
+      return floodRes.value;
+    } 
+    else {
+      return {
+        zone: "UNKNOWN",
+        highRiskSfha: false,
+        riskLevel: "error",
+        summary:
+          floodRes.reason instanceof Error
+            ? `Failed to fetch FEMA flood risk: ${floodRes.reason.message}`
+            : "Failed to fetch FEMA flood risk.",
+        source: "FEMA NFHL",
+      };
+    }
+  }
+  
+  const mapWaterSystem = (waterRes: PromiseSettledResult<any>) => {
+    if (waterRes.status === "fulfilled") {
+      return waterRes.value;
+    } 
+    else {
+      return {
+        status: "error",
+        healthBasedViolationCount: 0,
+        openHealthBasedViolationCount: 0,
+        recentHealthBasedViolations: [],
+        summary:
+          waterRes.reason instanceof Error
+            ? `Failed to fetch EPA water system: ${waterRes.reason.message}`
+            : "Failed to fetch EPA water system.",
+        source: "EPA Envirofacts SDWIS",
+      };
+    }
+  }
 
   const report: BuildingReport = {
     address: resolved,
     coverage,
-    floodRisk:
-      floodRes.status === "fulfilled"
-        ? floodRes.value
-        : {
-            zone: "UNKNOWN",
-            highRiskSfha: false,
-            riskLevel: "error",
-            summary:
-              floodRes.reason instanceof Error
-                ? `Failed to fetch FEMA flood risk: ${floodRes.reason.message}`
-                : "Failed to fetch FEMA flood risk.",
-            source: "FEMA NFHL",
-          },
-    waterSystem:
-      waterRes.status === "fulfilled"
-        ? waterRes.value
-        : {
-            status: "error",
-            healthBasedViolationCount: 0,
-            openHealthBasedViolationCount: 0,
-            recentHealthBasedViolations: [],
-            summary:
-              waterRes.reason instanceof Error
-                ? `Failed to fetch EPA water system: ${waterRes.reason.message}`
-                : "Failed to fetch EPA water system.",
-            source: "EPA Envirofacts SDWIS",
-          },
+    floodRisk: mapFloodRisk(floodRes),
+    waterSystem: mapWaterSystem(waterRes),
     parcel,
     violations,
     serviceRequests311,

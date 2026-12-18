@@ -33,8 +33,12 @@ const STREET_SUFFIXES: Record<string, string> = {
  * Census Geocoder, MARIS parcels, and MSDH facilities
  * (e.g. "4325 Industrial Drive, Jackson, MS" -> "4325 INDUSTRIAL DR").
  */
-export function normalizeStreetAddress(raw: string | null | undefined): string | null {
-  if (!raw) return null;
+export function normalizeStreetAddress(
+  raw: string | null | undefined,
+): string | null {
+  if (!raw) {
+    return null;
+  }
   const streetPart = raw.split(",")[0] ?? "";
   const tokens = streetPart
     .toUpperCase()
@@ -44,10 +48,14 @@ export function normalizeStreetAddress(raw: string | null | undefined): string |
     .split(" ")
     .filter(Boolean);
 
-  if (tokens.length === 0) return null;
+  if (tokens.length === 0) {
+    return null;
+  }
 
   const normalized = tokens.map((tok, idx) => {
-    if (idx > 0 && DIRECTIONALS[tok]) return DIRECTIONALS[tok];
+    if (idx > 0 && DIRECTIONALS[tok]) {
+      return DIRECTIONALS[tok];
+    }
     if (idx === tokens.length - 1 && STREET_SUFFIXES[tok]) {
       return STREET_SUFFIXES[tok];
     }

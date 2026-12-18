@@ -27,7 +27,7 @@ export const CITY_REGISTRY: CityConfig[] = [
     name: "Jackson",
     state: "MS",
     countyFips: ["28049"],
-    dbJurisdictions: ["hinds_ms", "jackson_ms"],
+    dbJurisdictions: ["hinds_ms", "jackson_ms", "ms"],
     datasets: {
       parcels: {
         platform: "local_db",
@@ -58,7 +58,72 @@ export const CITY_REGISTRY: CityConfig[] = [
         platform: "local_db",
         portalHost: "supabase",
         datasetId: "health_inspections",
-        notes: "MSDH Jackson food facility inspections in Supabase",
+        scope: "county",
+        notes: "MSDH food facility inspections in Supabase",
+      },
+    },
+  },
+  {
+    id: "madison_ms",
+    name: "Madison",
+    state: "MS",
+    countyFips: ["28089"],
+    dbJurisdictions: ["madison_ms", "ms"],
+    datasets: {
+      parcels: {
+        platform: "local_db",
+        portalHost: "supabase",
+        datasetId: "maris-madison-parcels",
+        scope: "county",
+        notes:
+          "MARIS Madison County Parcels in Supabase PostGIS (Madison, Ridgeland, Canton, Flora)",
+      },
+      health_inspections: {
+        platform: "local_db",
+        portalHost: "supabase",
+        datasetId: "health_inspections",
+        scope: "county",
+        notes: "MSDH food facility inspections in Supabase",
+      },
+    },
+  },
+  {
+    id: "rankin_ms",
+    name: "Brandon",
+    state: "MS",
+    countyFips: ["28121"],
+    dbJurisdictions: ["rankin_ms", "ms"],
+    datasets: {
+      parcels: {
+        platform: "local_db",
+        portalHost: "supabase",
+        datasetId: "maris-rankin-parcels",
+        scope: "county",
+        notes:
+          "MARIS Rankin County Parcels in Supabase PostGIS (Flowood, Brandon, Pearl, Richland)",
+      },
+      health_inspections: {
+        platform: "local_db",
+        portalHost: "supabase",
+        datasetId: "health_inspections",
+        scope: "county",
+        notes: "MSDH food facility inspections in Supabase",
+      },
+    },
+  },
+  {
+    id: "mississippi",
+    name: "Mississippi (Statewide)",
+    state: "MS",
+    statewide: true,
+    dbJurisdictions: ["ms"],
+    datasets: {
+      health_inspections: {
+        platform: "local_db",
+        portalHost: "supabase",
+        datasetId: "health_inspections",
+        scope: "state",
+        notes: "MSDH statewide food facility inspections in Supabase",
       },
     },
   },
@@ -72,17 +137,26 @@ export function findCity(
   const normCity = city.trim().toLowerCase();
   const normState = state.trim().toUpperCase();
   const exact = CITY_REGISTRY.find(
-    (c) => c.name.toLowerCase() === normCity && c.state === normState,
+    (c) =>
+      !c.statewide &&
+      c.name.toLowerCase() === normCity &&
+      c.state === normState,
   );
-  if (exact) return exact;
+  if (exact) {
+    return exact;
+  }
 
   const normFips = countyFips?.trim();
   if (normFips) {
-    return CITY_REGISTRY.find(
+    const byCounty = CITY_REGISTRY.find(
       (c) => c.state === normState && c.countyFips?.includes(normFips),
     );
+    if (byCounty) {
+      return byCounty;
+    }
   }
-  return undefined;
+
+  return CITY_REGISTRY.find((c) => c.statewide && c.state === normState);
 }
 
 function resolveDatasetConfig(
@@ -91,9 +165,16 @@ function resolveDatasetConfig(
   kind: DatasetKind,
 ) {
   const cfg = city?.datasets[kind];
-  if (!cfg || !city) return undefined;
+  if (!cfg || !city) {
+    return undefined;
+  }
+
+  if (cfg.scope === "state") {
+    return addr.state.trim().toUpperCase() === city.state ? cfg : undefined;
+  }
 
   const isExactCity =
+    !city.statewide &&
     addr.city.trim().toLowerCase() === city.name.toLowerCase() &&
     addr.state.trim().toUpperCase() === city.state;
 
@@ -129,7 +210,9 @@ export async function fetchParcel(
   city: CityConfig | undefined,
 ): Promise<SectionResult<ParcelRecord>> {
   const cfg = resolveDatasetConfig(addr, city, "parcels");
-  if (!cfg || !city) return unsupportedSection("parcels", `${addr.city}, ${addr.state}`);
+  if (!cfg || !city) {
+    return unsupportedSection("parcels", `${addr.city}, ${addr.state}`);
+  }
 
   if (cfg.platform === "local_db") {
     return queryParcelFromDb(addr, city.dbJurisdictions ?? [city.id]);
@@ -147,7 +230,9 @@ export async function fetchViolations(
   statusFilter: "open" | "all",
 ): Promise<SectionResult<ViolationRecord>> {
   const cfg = resolveDatasetConfig(addr, city, "violations");
-  if (!cfg || !city) return unsupportedSection("violations", `${addr.city}, ${addr.state}`);
+  if (!cfg || !city) {
+    return unsupportedSection("violations", `${addr.city}, ${addr.state}`);
+  }
 
   if (cfg.platform === "local_db") {
     return queryViolationsFromDb(
@@ -166,7 +251,9 @@ export async function fetch311(
   lookbackMonths: number,
 ): Promise<SectionResult<ServiceRequest311Record>> {
   const cfg = resolveDatasetConfig(addr, city, "311");
-  if (!cfg || !city) return unsupportedSection("311", `${addr.city}, ${addr.state}`);
+  if (!cfg || !city) {
+    return unsupportedSection("311", `${addr.city}, ${addr.state}`);
+  }
 
   if (cfg.platform === "local_db") {
     return query311FromDb(
@@ -184,7 +271,9 @@ export async function fetchPermits(
   city: CityConfig | undefined,
 ): Promise<SectionResult<PermitRecord>> {
   const cfg = resolveDatasetConfig(addr, city, "permits");
-  if (!cfg || !city) return unsupportedSection("permits", `${addr.city}, ${addr.state}`);
+  if (!cfg || !city) {
+    return unsupportedSection("permits", `${addr.city}, ${addr.state}`);
+  }
 
   if (cfg.platform === "local_db") {
     return queryPermitsFromDb(addr, city.dbJurisdictions ?? [city.id]);
@@ -199,7 +288,10 @@ export async function fetchHealthInspections(
 ): Promise<SectionResult<HealthInspectionRecord>> {
   const cfg = resolveDatasetConfig(addr, city, "health_inspections");
   if (!cfg || !city) {
-    return unsupportedSection("health_inspections", `${addr.city}, ${addr.state}`);
+    return unsupportedSection(
+      "health_inspections",
+      `${addr.city}, ${addr.state}`,
+    );
   }
 
   if (cfg.platform === "local_db") {
@@ -209,5 +301,8 @@ export async function fetchHealthInspections(
     );
   }
 
-  return unsupportedSection("health_inspections", `${addr.city}, ${addr.state}`);
+  return unsupportedSection(
+    "health_inspections",
+    `${addr.city}, ${addr.state}`,
+  );
 }

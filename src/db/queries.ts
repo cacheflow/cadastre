@@ -33,7 +33,9 @@ let sharedConnection: ReturnType<typeof createDatabase> | null = null;
  * or null when running in API-only mode without a database.
  */
 export function getOptionalDatabase() {
-  if (!process.env.DATABASE_URL?.trim()) return null;
+  if (!process.env.DATABASE_URL?.trim()) {
+    return null;
+  }
   if (!sharedConnection) {
     sharedConnection = createDatabase();
   }
@@ -41,7 +43,9 @@ export function getOptionalDatabase() {
 }
 
 export async function closeDatabase(): Promise<void> {
-  if (!sharedConnection) return;
+  if (!sharedConnection) {
+    return;
+  }
   const conn = sharedConnection;
   sharedConnection = null;
   await conn.close();
@@ -65,10 +69,12 @@ function extractStreetLine(normalized: string): string {
 }
 
 function asFiniteNumber(val: unknown): number | null {
-  if (typeof val === "number" && Number.isFinite(val)) return val;
+  if (typeof val === "number" && Number.isFinite(val)) {
+    return val;
+  }
   if (typeof val === "string" && val.trim() !== "") {
-    const n = Number(val);
-    return Number.isFinite(n) ? n : null;
+    const num = Number(val);
+    return Number.isFinite(num) ? num : null;
   }
   return null;
 }
@@ -76,9 +82,15 @@ function asFiniteNumber(val: unknown): number | null {
 async function latestRunMeta(
   jurisdictions: string[],
   datasetKind: DatasetKind,
-): Promise<{ hasData: boolean; asOfDate: string | null; sourceName: string | null }> {
+): Promise<{
+  hasData: boolean;
+  asOfDate: string | null;
+  sourceName: string | null;
+}> {
   const conn = getOptionalDatabase();
-  if (!conn) return { hasData: false, asOfDate: null, sourceName: null };
+  if (!conn) {
+    return { hasData: false, asOfDate: null, sourceName: null };
+  }
 
   const [run] = await conn.db
     .select({
@@ -151,7 +163,9 @@ export async function queryParcelFromDb(
   jurisdictions: string[],
 ): Promise<SectionResult<ParcelRecord>> {
   const conn = getOptionalDatabase();
-  if (!conn) return dbUnavailable("parcels");
+  if (!conn) {
+    return dbUnavailable("parcels");
+  }
 
   const point4326 = sql`ST_SetSRID(ST_Point(${addr.lng}, ${addr.lat}), 4326)`;
   const streetLine = extractStreetLine(addr.normalized);
@@ -214,7 +228,9 @@ export async function queryParcelFromDb(
           sql`${parcels.geom} IS NOT NULL AND ST_DWithin(${parcels.geom}::geography, ${point4326}::geography, ${NEARBY_PARCEL_METERS})`,
         ),
       )
-      .orderBy(sql`ST_Distance(${parcels.geom}::geography, ${point4326}::geography)`)
+      .orderBy(
+        sql`ST_Distance(${parcels.geom}::geography, ${point4326}::geography)`,
+      )
       .limit(3);
   }
 
@@ -263,9 +279,15 @@ export async function findParcelGeocodeInDb(params: {
   zip?: string;
 }): Promise<LocalParcelGeocode | null> {
   const conn = getOptionalDatabase();
-  if (!conn) return null;
-  if (!/^\d+\s+/.test(params.streetLine)) return null;
-  if (!params.state && !params.zip && !params.city) return null;
+  if (!conn) {
+    return null;
+  }
+  if (!/^\d+\s+/.test(params.streetLine)) {
+    return null;
+  }
+  if (!params.state && !params.zip && !params.city) {
+    return null;
+  }
 
   const conditions = [
     eq(parcels.isActive, true),
@@ -277,9 +299,13 @@ export async function findParcelGeocodeInDb(params: {
     conditions.push(eq(parcels.state, params.state.toUpperCase()));
   }
   if (params.zip) {
-    conditions.push(sql`left(btrim(${parcels.zip}), 5) = ${params.zip.slice(0, 5)}`);
+    conditions.push(
+      sql`left(btrim(${parcels.zip}), 5) = ${params.zip.slice(0, 5)}`,
+    );
   } else if (params.city) {
-    conditions.push(sql`upper(btrim(${parcels.city})) = ${params.city.toUpperCase()}`);
+    conditions.push(
+      sql`upper(btrim(${parcels.city})) = ${params.city.toUpperCase()}`,
+    );
   }
 
   const rows = await conn.db
@@ -295,9 +321,15 @@ export async function findParcelGeocodeInDb(params: {
     .where(and(...conditions))
     .limit(2);
 
-  if (rows.length !== 1) return null;
+  if (rows.length !== 1) {
+    return null;
+  }
   const row = rows[0];
-  if (!row.normalizedAddress || !Number.isFinite(row.lat) || !Number.isFinite(row.lng)) {
+  if (
+    !row.normalizedAddress ||
+    !Number.isFinite(row.lat) ||
+    !Number.isFinite(row.lng)
+  ) {
     return null;
   }
 
@@ -317,7 +349,9 @@ export async function queryViolationsFromDb(
   statusFilter: "open" | "all",
 ): Promise<SectionResult<ViolationRecord>> {
   const conn = getOptionalDatabase();
-  if (!conn) return dbUnavailable("violations");
+  if (!conn) {
+    return dbUnavailable("violations");
+  }
 
   const point4326 = sql`ST_SetSRID(ST_Point(${addr.lng}, ${addr.lat}), 4326)::geography`;
   const streetLine = extractStreetLine(addr.normalized);
@@ -331,7 +365,7 @@ export async function queryViolationsFromDb(
       sql`${codeViolations.location} IS NOT NULL AND ST_DWithin(${codeViolations.location}, ${point4326}, ${NEARBY_RECORD_METERS})`,
     ),
   ];
-  
+
   if (statusFilter === "open") {
     conditions.push(eq(codeViolations.status, "open"));
   }
@@ -380,7 +414,9 @@ export async function query311FromDb(
   lookbackMonths: number,
 ): Promise<SectionResult<ServiceRequest311Record>> {
   const conn = getOptionalDatabase();
-  if (!conn) return dbUnavailable("311");
+  if (!conn) {
+    return dbUnavailable("311");
+  }
 
   const point4326 = sql`ST_SetSRID(ST_Point(${addr.lng}, ${addr.lat}), 4326)::geography`;
   const streetLine = extractStreetLine(addr.normalized);
@@ -397,7 +433,10 @@ export async function query311FromDb(
         gte(serviceRequests311.createdAt, since.toISOString()),
         or(
           eq(serviceRequests311.normalizedAddress, streetLine),
-          eq(serviceRequests311.normalizedAddress, addr.normalized.toUpperCase()),
+          eq(
+            serviceRequests311.normalizedAddress,
+            addr.normalized.toUpperCase(),
+          ),
           sql`${serviceRequests311.location} IS NOT NULL AND ST_DWithin(${serviceRequests311.location}, ${point4326}, ${NEARBY_RECORD_METERS})`,
         ),
       ),
@@ -439,7 +478,9 @@ export async function queryPermitsFromDb(
   jurisdictions: string[],
 ): Promise<SectionResult<PermitRecord>> {
   const conn = getOptionalDatabase();
-  if (!conn) return dbUnavailable("permits");
+  if (!conn) {
+    return dbUnavailable("permits");
+  }
 
   const point4326 = sql`ST_SetSRID(ST_Point(${addr.lng}, ${addr.lat}), 4326)::geography`;
   const streetLine = extractStreetLine(addr.normalized);
@@ -497,10 +538,30 @@ export async function queryHealthInspectionsFromDb(
   jurisdictions: string[],
 ): Promise<SectionResult<HealthInspectionRecord>> {
   const conn = getOptionalDatabase();
-  if (!conn) return dbUnavailable("health_inspections");
+  if (!conn) {
+    return dbUnavailable("health_inspections");
+  }
 
   const point4326 = sql`ST_SetSRID(ST_Point(${addr.lng}, ${addr.lat}), 4326)::geography`;
   const streetLine = extractStreetLine(addr.normalized);
+  const normCity = addr.city.trim().toUpperCase();
+  const normZip = addr.zip?.trim().slice(0, 5) ?? "";
+
+  // Guard street-only normalized_address matches when statewide jurisdictions
+  // (e.g. "ms") are queried so "100 MAIN ST" in Jackson never returns Tupelo rows.
+  const localityGuard = normZip
+    ? sql`(
+        left(btrim(coalesce(${healthInspections.rawPayload}->'facility'->>'facility_zip', '')), 5) = ${normZip}
+        OR upper(btrim(coalesce(${healthInspections.rawPayload}->'facility'->>'facility_city', ''))) = ${normCity}
+        OR (
+          coalesce(${healthInspections.rawPayload}->'facility'->>'facility_zip', '') = ''
+          AND coalesce(${healthInspections.rawPayload}->'facility'->>'facility_city', '') = ''
+        )
+      )`
+    : sql`(
+        upper(btrim(coalesce(${healthInspections.rawPayload}->'facility'->>'facility_city', ''))) = ${normCity}
+        OR coalesce(${healthInspections.rawPayload}->'facility'->>'facility_city', '') = ''
+      )`;
 
   const rows = await conn.db
     .select()
@@ -510,8 +571,16 @@ export async function queryHealthInspectionsFromDb(
         inArray(healthInspections.jurisdiction, jurisdictions),
         eq(healthInspections.isActive, true),
         or(
-          eq(healthInspections.normalizedAddress, streetLine),
-          eq(healthInspections.normalizedAddress, addr.normalized.toUpperCase()),
+          and(
+            or(
+              eq(healthInspections.normalizedAddress, streetLine),
+              eq(
+                healthInspections.normalizedAddress,
+                addr.normalized.toUpperCase(),
+              ),
+            ),
+            localityGuard,
+          ),
           sql`${healthInspections.location} IS NOT NULL AND ST_DWithin(${healthInspections.location}, ${point4326}, ${NEARBY_RECORD_METERS})`,
         ),
       ),

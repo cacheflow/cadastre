@@ -6,14 +6,14 @@ Federal layers run live nationwide with no API keys. For cities that don't expos
 
 ## What's wired up
 
-| Layer | Coverage | Source | Requires DB |
-| --- | --- | --- | --- |
-| **Geocoding** | US | US Census Geocoder, with fallback to local `parcels` centroids and OpenStreetMap Nominatim (+ Census coordinate lookup for county FIPS/tract) | No |
-| **Flood risk** | US | FEMA NFHL Layer 28 (`S_Fld_Haz_Ar`) | No |
-| **Drinking water** | US | EPA Envirofacts SDWIS (active Community Water System + health-based violations) | No |
-| **Parcels** | Hinds County, MS (`28049`) | MARIS 2024 county parcel shapefile | Yes |
-| **Health inspections** | Jackson, MS | MSDH food facility A/B/C inspection history | Yes |
-| **Violations, 311, Permits** | Schema + queries ready | Returns `unsupported` until data is ingested for the jurisdiction | Yes |
+| Layer                        | Coverage                   | Source                                                                                                                                        | Requires DB |
+| ---------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| **Geocoding**                | US                         | US Census Geocoder, with fallback to local `parcels` centroids and OpenStreetMap Nominatim (+ Census coordinate lookup for county FIPS/tract) | No          |
+| **Flood risk**               | US                         | FEMA NFHL Layer 28 (`S_Fld_Haz_Ar`)                                                                                                           | No          |
+| **Drinking water**           | US                         | EPA Envirofacts SDWIS (active Community Water System + health-based violations)                                                               | No          |
+| **Parcels**                  | Hinds County, MS (`28049`) | MARIS 2024 county parcel shapefile                                                                                                            | Yes         |
+| **Health inspections**       | Jackson, MS                | MSDH food facility A/B/C inspection history                                                                                                   | Yes         |
+| **Violations, 311, Permits** | Schema + queries ready     | Returns `unsupported` until data is ingested for the jurisdiction                                                                             | Yes         |
 
 Without `DATABASE_URL`, the server still runs fine and returns the federal layers for any US address.
 

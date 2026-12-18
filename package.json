@@ -15,7 +15,9 @@
     "msdh:upload": "tsx scripts/upload-msdh-supabase.ts",
     "db:migrate": "node --import tsx scripts/migrate.ts",
     "test:db": "node --import tsx --test scripts/parcel-store.test.ts scripts/drizzle.test.ts",
-    "db:check": "node --import tsx scripts/check-db.ts"
+    "db:check": "node --import tsx scripts/check-db.ts",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix && prettier --write ."
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.17.0",
@@ -27,13 +29,18 @@
     "zod": "^3.25.0"
   },
   "devDependencies": {
+    "@sroussey/parse-address": "^3.3.0",
     "@types/express": "^5.0.3",
     "@types/geojson": "^7946.0.16",
     "@types/node": "^22.15.0",
     "@types/pg": "^8.11.11",
     "@types/proj4": "^2.5.6",
     "@types/shapefile": "^0.6.4",
+    "eslint": "^10.17.0",
+    "lodash": "^4.18.1",
+    "pelias-parser": "^5.0.0",
     "tsx": "^4.19.4",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.76.0"
   }
 }

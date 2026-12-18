@@ -4,12 +4,15 @@ import pg from "pg";
 import proj4 from "proj4";
 import * as shapefile from "shapefile";
 
+import { normalizeStreetAddress } from "../src/utils/normalizeAddress.js";
 import { importParcels, type ParcelRow } from "./parcel-store.js";
 
 async function resolveShpPath(inputPath: string): Promise<string> {
   const resolved = path.resolve(inputPath);
   const info = await stat(resolved);
-  if (!info.isDirectory()) return resolved;
+  if (!info.isDirectory()) {
+    return resolved;
+  }
 
   const findFirstShp = async (dir: string): Promise<string | null> => {
     const entries = await readdir(dir, { withFileTypes: true });
@@ -17,7 +20,9 @@ async function resolveShpPath(inputPath: string): Promise<string> {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
         const nested = await findFirstShp(full);
-        if (nested) return nested;
+        if (nested) {
+          return nested;
+        }
       } else if (entry.name.toLowerCase().endsWith(".shp")) {
         return full;
       }
@@ -81,14 +86,29 @@ function parseArgs(argv: string[]): ParsedArgs {
   }
 
   if (!inspectOnly && (!sourceKey.trim() || !idField.trim())) {
-    throw new Error('--source-key and --id-field are required; choose a stable dataset key and a verified stable parcel identifier field');
+    throw new Error(
+      "--source-key and --id-field are required; choose a stable dataset key and a verified stable parcel identifier field",
+    );
   }
-  if (asOfDate && (!/^\d{4}-\d{2}-\d{2}$/.test(asOfDate) ||
-      Number.isNaN(Date.parse(asOfDate)) || new Date(asOfDate).toISOString().slice(0, 10) !== asOfDate)) {
-    throw new Error('--as-of must be a valid YYYY-MM-DD date');
+  if (
+    asOfDate &&
+    (!/^\d{4}-\d{2}-\d{2}$/.test(asOfDate) ||
+      Number.isNaN(Date.parse(asOfDate)) ||
+      new Date(asOfDate).toISOString().slice(0, 10) !== asOfDate)
+  ) {
+    throw new Error("--as-of must be a valid YYYY-MM-DD date");
   }
   sourceName = sourceName.trim() || sourceKey;
-  return { shpPath, jurisdiction, sourceName, sourceKey, idField, fullSnapshot, asOfDate, inspectOnly };
+  return {
+    shpPath,
+    jurisdiction,
+    sourceName,
+    sourceKey,
+    idField,
+    fullSnapshot,
+    asOfDate,
+    inspectOnly,
+  };
 }
 
 function pickField(
@@ -103,16 +123,16 @@ function pickField(
     const val = byUpper.get(key.toUpperCase());
     if (val !== undefined && val !== null) {
       const str = String(val).trim();
-      if (str.length > 0) return str;
+      if (str.length > 0) {
+        return str;
+      }
     }
   }
   return null;
 }
 
 function normalizeAddress(raw: string | null): string | null {
-  if (!raw) return null;
-  const cleaned = raw.trim().replace(/\s+/g, " ").toUpperCase();
-  return cleaned.length > 0 ? cleaned : null;
+  return normalizeStreetAddress(raw);
 }
 
 function reprojectRing(
@@ -129,7 +149,9 @@ function reprojectGeometryToWgs84(
   geometry: GeoJSON.Geometry | null,
   transform: ((coord: [number, number]) => [number, number]) | null,
 ): GeoJSON.Geometry | null {
-  if (!geometry || !transform) return geometry;
+  if (!geometry || !transform) {
+    return geometry;
+  }
 
   if (geometry.type === "Polygon") {
     return {
@@ -150,22 +172,19 @@ function reprojectGeometryToWgs84(
   return geometry;
 }
 
-async function loadReprojector(
-  shpPath: string,
-): Promise<{
+async function loadReprojector(shpPath: string): Promise<{
   prjWkt: string | null;
   transform: ((coord: [number, number]) => [number, number]) | null;
 }> {
   const prjPath = shpPath.replace(/\.shp$/i, ".prj");
   try {
     const prjWkt = (await readFile(prjPath, "utf8")).trim();
-    if (!prjWkt) return { prjWkt: null, transform: null };
+    if (!prjWkt) {
+      return { prjWkt: null, transform: null };
+    }
 
     // Already geographic WGS84
-    if (
-      prjWkt.includes("WGS_1984") &&
-      prjWkt.startsWith("GEOGCS")
-    ) {
+    if (prjWkt.includes("WGS_1984") && prjWkt.startsWith("GEOGCS")) {
       return { prjWkt, transform: null };
     }
 
@@ -185,7 +204,15 @@ async function loadReprojector(
 async function main() {
   const parsed = parseArgs(process.argv.slice(2));
   const shpPath = await resolveShpPath(parsed.shpPath);
-  const { jurisdiction, sourceName, sourceKey, idField, fullSnapshot, asOfDate, inspectOnly } = parsed;
+  const {
+    jurisdiction,
+    sourceName,
+    sourceKey,
+    idField,
+    fullSnapshot,
+    asOfDate,
+    inspectOnly,
+  } = parsed;
 
   const { prjWkt, transform } = await loadReprojector(shpPath);
   console.log(`Shapefile: ${shpPath}`);
@@ -199,7 +226,9 @@ async function main() {
     console.log("\nFirst 3 feature attribute records:");
     for (let i = 0; i < 3; i++) {
       const next = await source.read();
-      if (next.done) break;
+      if (next.done) {
+        break;
+      }
       const reprojected = reprojectGeometryToWgs84(
         next.value.geometry as GeoJSON.Geometry | null,
         transform,
@@ -232,17 +261,22 @@ async function main() {
 
   const client = await pool.connect();
 
-
   async function* rows(): AsyncGenerator<ParcelRow> {
     let rowNumber = 0;
     while (true) {
       const next = await source.read();
-      if (next.done) break;
+      if (next.done) {
+        break;
+      }
 
       const props = (next.value.properties ?? {}) as Record<string, unknown>;
       rowNumber++;
       const parcelId = pickField(props, [idField]);
-      if (!parcelId) throw new Error(`Missing ${idField} at input row ${rowNumber}; import rejected`);
+      if (!parcelId) {
+        throw new Error(
+          `Missing ${idField} at input row ${rowNumber}; import rejected`,
+        );
+      }
 
       const rawAddress = pickField(props, [
         "SITEADD",
@@ -265,8 +299,14 @@ async function main() {
         "MUNICIP",
         "MUNI",
       ]);
-      
-      const zip = pickField(props, ["SZIP", "SITEZIP", "SITE_ZIP", "ZIP", "ZIPCODE"]);
+
+      const zip = pickField(props, [
+        "SZIP",
+        "SITEZIP",
+        "SITE_ZIP",
+        "ZIP",
+        "ZIPCODE",
+      ]);
 
       const ownerName = pickField(props, [
         "OWNNAME",
@@ -299,7 +339,9 @@ async function main() {
           : null;
 
       if (!geomJson && !rawAddress) {
-        throw new Error(`Parcel ${parcelId} has neither polygon geometry nor an address`);
+        throw new Error(
+          `Parcel ${parcelId} has neither polygon geometry nor an address`,
+        );
       }
 
       yield {
@@ -318,9 +360,17 @@ async function main() {
     }
   }
   try {
-    const count = await importParcels(client, {
-      sourceKey, sourceName, jurisdiction, asOfDate: asOfDate || null, fullSnapshot,
-    }, rows());
+    const count = await importParcels(
+      client,
+      {
+        sourceKey,
+        sourceName,
+        jurisdiction,
+        asOfDate: asOfDate || null,
+        fullSnapshot,
+      },
+      rows(),
+    );
     console.log(`Published ${count} parcels.`);
   } finally {
     client.release();

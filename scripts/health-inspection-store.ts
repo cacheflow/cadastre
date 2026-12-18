@@ -209,28 +209,36 @@ export async function importHealthInspections(
       }
 
       // Opportunistically attach centroid coordinates only for unambiguous,
-      // numbered addresses within the same jurisdiction (skip bare street names
-      // like "MADDOX RD" and multi-parcel collisions).
+      // numbered addresses matching both street and locality (ZIP or city)
+      // within the same state, so statewide uploads (jurisdiction = 'ms') link
+      // cleanly to county parcels (jackson_ms / madison_ms / rankin_ms) without
+      // colliding across cities.
       await client.query(
         `
         WITH stage_addrs AS (
-          SELECT DISTINCT jurisdiction, normalized_address
+          SELECT DISTINCT
+            normalized_address,
+            upper(btrim(coalesce(raw_payload->'facility'->>'facility_state', 'MS'))) AS facility_state,
+            left(btrim(coalesce(raw_payload->'facility'->>'facility_zip', '')), 5) AS facility_zip
           FROM health_stage
           WHERE normalized_address IS NOT NULL
             AND normalized_address ~ '^[0-9]+ '
+            AND length(left(btrim(coalesce(raw_payload->'facility'->>'facility_zip', '')), 5)) = 5
         ),
         unique_parcel_centroids AS (
           SELECT
-            p.jurisdiction,
+            p.state,
+            left(btrim(p.zip), 5) AS zip5,
             p.normalized_address,
             (array_agg(p.centroid))[1] AS centroid
           FROM parcels p
           INNER JOIN stage_addrs s
-            ON s.jurisdiction = p.jurisdiction
-           AND s.normalized_address = p.normalized_address
+            ON s.normalized_address = p.normalized_address
+           AND s.facility_state = upper(btrim(coalesce(p.state, '')))
+           AND s.facility_zip = left(btrim(coalesce(p.zip, '')), 5)
           WHERE p.is_active = true
             AND p.centroid IS NOT NULL
-          GROUP BY p.jurisdiction, p.normalized_address
+          GROUP BY p.state, left(btrim(p.zip), 5), p.normalized_address
           HAVING COUNT(*) = 1
         )
         UPDATE health_inspections h
@@ -238,8 +246,9 @@ export async function importHealthInspections(
         FROM unique_parcel_centroids u
         WHERE h.source_id = $1
           AND h.location IS NULL
-          AND u.jurisdiction = h.jurisdiction
           AND u.normalized_address = h.normalized_address
+          AND u.state = upper(btrim(coalesce(h.raw_payload->'facility'->>'facility_state', 'MS')))
+          AND u.zip5 = left(btrim(coalesce(h.raw_payload->'facility'->>'facility_zip', '')), 5)
         `,
         [sourceId],
       );

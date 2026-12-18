@@ -44,14 +44,15 @@ function classifyFloodRisk(
       summary: `High-risk Special Flood Hazard Area (Zone ${upperZone}${floodwayNote}${coastalNote}, 1% annual chance / 100-year floodplain). Flood insurance is typically mandatory for federally backed mortgages.`,
     };
   }
-  
+
   const moderateRiskZones = upperZone === "B" || upperZone === "X";
-  
-  if (moderateRiskZones &&
-      (upperSub.includes("0.2 PCT") ||
-        upperSub.includes("500") ||
-        upperSub.includes("LEVEE") ||
-        upperSub.includes("REDUCED"))
+
+  if (
+    moderateRiskZones &&
+    (upperSub.includes("0.2 PCT") ||
+      upperSub.includes("500") ||
+      upperSub.includes("LEVEE") ||
+      upperSub.includes("REDUCED"))
   ) {
     return {
       riskLevel: "moderate",
@@ -101,6 +102,7 @@ export async function fetchFloodRisk(
   url.searchParams.set("f", "json");
 
   const timeoutSignal = AbortSignal.timeout(DEFAULT_TIMEOUT_MS);
+  
   const signal = parentSignal
     ? AbortSignal.any([parentSignal, timeoutSignal])
     : timeoutSignal;
@@ -115,6 +117,7 @@ export async function fetchFloodRisk(
   }
 
   const data = (await res.json()) as ArcGisQueryResponse;
+
   if (data.error) {
     throw new Error(
       `FEMA NFHL ArcGIS error (${data.error.code ?? "unknown"}): ${data.error.message ?? "Query failed"}`,
@@ -122,6 +125,7 @@ export async function fetchFloodRisk(
   }
 
   const attrs = data.features?.[0]?.attributes;
+
   if (!attrs?.FLD_ZONE) {
     return {
       zone: "UNMAPPED",

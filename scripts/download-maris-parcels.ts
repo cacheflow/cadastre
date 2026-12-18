@@ -26,7 +26,9 @@ function parseArgs(argv: string[]) {
       force = true;
     } else if (arg === "--dir-url" && argv[i + 1]) {
       baseUrl = argv[++i];
-      if (!baseUrl.endsWith("/")) baseUrl += "/";
+      if (!baseUrl.endsWith("/")) {
+        baseUrl += "/";
+      }
     } else if (!arg.startsWith("--")) {
       counties.push(arg.trim().toUpperCase().replace(/\s+/g, "_"));
     }
@@ -43,7 +45,9 @@ function parseArgs(argv: string[]) {
 async function listAvailableZips(baseUrl: string): Promise<string[]> {
   const res = await fetch(baseUrl, { signal: AbortSignal.timeout(15_000) });
   if (!res.ok) {
-    throw new Error(`Failed to fetch MARIS listing (${res.status}): ${baseUrl}`);
+    throw new Error(
+      `Failed to fetch MARIS listing (${res.status}): ${baseUrl}`,
+    );
   }
   const html = await res.text();
   const matches = [...html.matchAll(/HREF="([^"]+\.zip)"/gi)];
@@ -65,11 +69,16 @@ async function downloadFile(url: string, destPath: string): Promise<void> {
     throw new Error(`Download failed (${res.status}): ${url}`);
   }
   const totalBytes = Number(res.headers.get("content-length") ?? 0);
-  const totalMb = totalBytes > 0 ? `${(totalBytes / 1_048_576).toFixed(1)} MB` : "unknown size";
+  const totalMb =
+    totalBytes > 0
+      ? `${(totalBytes / 1_048_576).toFixed(1)} MB`
+      : "unknown size";
   console.log(`Downloading ${path.basename(destPath)} (${totalMb})...`);
 
   await pipeline(
-    Readable.fromWeb(res.body as unknown as import("node:stream/web").ReadableStream),
+    Readable.fromWeb(
+      res.body as unknown as import("node:stream/web").ReadableStream,
+    ),
     createWriteStream(destPath),
   );
 }
@@ -104,8 +113,8 @@ async function main() {
   const targets = downloadAll
     ? allZips
     : counties.map((county) => {
-        const hit = allZips.find(
-          (z) => z.toUpperCase().includes(`_${county}_`),
+        const hit = allZips.find((z) =>
+          z.toUpperCase().includes(`_${county}_`),
         );
         if (!hit) {
           throw new Error(
@@ -115,7 +124,9 @@ async function main() {
         return hit;
       });
 
-  console.log(`Matched ${targets.length} county archive(s): ${targets.join(", ")}`);
+  console.log(
+    `Matched ${targets.length} county archive(s): ${targets.join(", ")}`,
+  );
 
   for (const zipName of targets) {
     const zipUrl = new URL(zipName, baseUrl).toString();
@@ -138,7 +149,9 @@ async function main() {
     }
   }
 
-  console.log("\nDone! Next step: inspect or upload with scripts/upload-parcels-supabase.ts");
+  console.log(
+    "\nDone! Next step: inspect or upload with scripts/upload-parcels-supabase.ts",
+  );
 }
 
 main().catch((err) => {

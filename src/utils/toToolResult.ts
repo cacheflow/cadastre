@@ -1,4 +1,3 @@
-
 function toToolResult<T extends Record<string, unknown>>(payload: T) {
   return {
     content: [

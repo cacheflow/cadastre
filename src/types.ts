@@ -1,11 +1,7 @@
 export type PortalPlatform = "socrata" | "arcgis" | "ckan" | "local_db";
 
 export type DatasetKind =
-  | "parcels"
-  | "311"
-  | "violations"
-  | "permits"
-  | "health_inspections";
+  "parcels" | "311" | "violations" | "permits" | "health_inspections";
 
 export type MatchType =
   | "exact_bin_bbl"
@@ -86,12 +82,7 @@ export interface HealthInspectionRecord {
 }
 
 export type FloodRiskLevel =
-  | "high"
-  | "moderate"
-  | "minimal"
-  | "undetermined"
-  | "unmapped"
-  | "error";
+  "high" | "moderate" | "minimal" | "undetermined" | "unmapped" | "error";
 
 export interface FloodRiskSummary {
   zone: string;
@@ -166,8 +157,8 @@ export interface CityDatasetConfig {
   platform: PortalPlatform;
   portalHost: string;
   datasetId: string;
-  /** Whether this dataset covers the whole county (matched via countyFips) or only the named city. Defaults to "city". */
-  scope?: "city" | "county";
+  /** Whether this dataset covers the whole state, county (via countyFips), or only the named city. Defaults to "city". */
+  scope?: "city" | "county" | "state";
   notes?: string;
 }
 
@@ -177,6 +168,8 @@ export interface CityConfig {
   state: string;
   /** 5-digit Census county FIPS codes covered by county-scoped datasets (e.g. ["28049"] for Hinds County, MS) */
   countyFips?: string[];
+  /** Fallback entry covering state-scoped datasets for any address in `state` when no city/county matches */
+  statewide?: boolean;
   /** Jurisdiction keys stored in Supabase Postgres for local_db lookups */
   dbJurisdictions?: string[];
   datasets: Partial<Record<DatasetKind, CityDatasetConfig>>;

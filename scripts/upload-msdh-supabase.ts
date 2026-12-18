@@ -68,7 +68,9 @@ function parseArgs(argv: string[]): CliArgs {
 
 function parseUsDateToIso(dateStr: string): string | null {
   const m = dateStr.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (!m) return null;
+  if (!m) {
+    return null;
+  }
   const month = m[1].padStart(2, "0");
   const day = m[2].padStart(2, "0");
   const year = m[3];
@@ -93,7 +95,9 @@ function buildRows(
     const rawAddress = [
       fac.facility_street,
       fac.facility_city,
-      [fac.facility_state?.toUpperCase(), fac.facility_zip].filter(Boolean).join(" "),
+      [fac.facility_state?.toUpperCase(), fac.facility_zip]
+        .filter(Boolean)
+        .join(" "),
     ]
       .filter((part) => part && part.trim().length > 0)
       .join(", ");
@@ -124,7 +128,10 @@ function buildRows(
         criticalViolations: null,
         summary: summaryParts.join(" · ") || null,
         sourceUrl: insp.details_url ?? fac.record_url,
-        rawPayload: JSON.stringify({ facility: facilityMeta, inspection: insp }),
+        rawPayload: JSON.stringify({
+          facility: facilityMeta,
+          inspection: insp,
+        }),
       });
     }
   }
@@ -141,7 +148,9 @@ async function main() {
   const payload = JSON.parse(content) as ScrapeFilePayload;
 
   if (!Array.isArray(payload.facilities)) {
-    throw new Error(`Invalid MSDH scrape JSON (missing facilities[]): ${args.jsonPath}`);
+    throw new Error(
+      `Invalid MSDH scrape JSON (missing facilities[]): ${args.jsonPath}`,
+    );
   }
 
   const { rows, facilitiesWithoutInspections } = buildRows(
@@ -161,7 +170,10 @@ async function main() {
   }
 
   if (args.dryRun) {
-    console.log("Dry run sample (first 3 rows):", JSON.stringify(rows.slice(0, 3), null, 2));
+    console.log(
+      "Dry run sample (first 3 rows):",
+      JSON.stringify(rows.slice(0, 3), null, 2),
+    );
     return;
   }
 
@@ -174,7 +186,9 @@ async function main() {
 
   const asOfDate =
     args.asOfDate ??
-    (payload.scrapedAt ? payload.scrapedAt.slice(0, 10) : new Date().toISOString().slice(0, 10));
+    (payload.scrapedAt
+      ? payload.scrapedAt.slice(0, 10)
+      : new Date().toISOString().slice(0, 10));
 
   const pool = new pg.Pool({
     connectionString: databaseUrl,
@@ -188,7 +202,9 @@ async function main() {
       {
         sourceKey: args.sourceKey,
         sourceName: args.sourceName,
-        sourceUrl: payload.sourceUrl ?? "https://apps.msdh.ms.gov/food/FacilityListing.aspx",
+        sourceUrl:
+          payload.sourceUrl ??
+          "https://apps.msdh.ms.gov/food/FacilityListing.aspx",
         jurisdiction: args.jurisdiction,
         asOfDate,
         fullSnapshot: args.fullSnapshot,

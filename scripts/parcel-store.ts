@@ -15,7 +15,9 @@ export interface ParcelRow {
 }
 
 async function flushBatch(client: pg.PoolClient, batch: ParcelRow[]) {
-  if (batch.length === 0) return;
+  if (batch.length === 0) {
+    return;
+  }
 
   const rows = batch;
 
@@ -58,7 +60,6 @@ async function flushBatch(client: pg.PoolClient, batch: ParcelRow[]) {
   );
 }
 
-
 export interface ImportOptions {
   sourceKey: string;
   sourceName: string;
@@ -73,36 +74,58 @@ export async function importParcels(
   options: ImportOptions,
   rows: AsyncIterable<ParcelRow>,
 ): Promise<number> {
-  const { sourceKey, sourceName, jurisdiction, asOfDate, fullSnapshot } = options;
+  const { sourceKey, sourceName, jurisdiction, asOfDate, fullSnapshot } =
+    options;
   // Serialize imports of a source, including registration and failure reporting.
-  await client.query('SELECT pg_advisory_lock(hashtext($1))', [`parcels:${sourceKey}`]);
+  await client.query("SELECT pg_advisory_lock(hashtext($1))", [
+    `parcels:${sourceKey}`,
+  ]);
   let runId: string | undefined;
   try {
-    const source = await client.query(`
+    const source = await client.query(
+      `
       INSERT INTO data_sources (source_key, name, jurisdiction, dataset_kind)
       VALUES ($1, $2, $3, 'parcels')
       ON CONFLICT (source_key) DO UPDATE SET name = EXCLUDED.name
         WHERE data_sources.jurisdiction = EXCLUDED.jurisdiction AND data_sources.dataset_kind = 'parcels'
-      RETURNING id`, [sourceKey, sourceName, jurisdiction]);
-    if (!source.rowCount) throw new Error('Source key belongs to a different jurisdiction or dataset');
+      RETURNING id`,
+      [sourceKey, sourceName, jurisdiction],
+    );
+    if (!source.rowCount) {
+      throw new Error(
+        "Source key belongs to a different jurisdiction or dataset",
+      );
+    }
     const sourceId = source.rows[0].id;
-    const run = await client.query(`
+    const run = await client.query(
+      `
       INSERT INTO ingestion_runs (source_id, jurisdiction, dataset_kind, source_name, as_of_date, import_mode)
       VALUES ($1, $2, 'parcels', $3, $4, $5) RETURNING id`,
-      [sourceId, jurisdiction, sourceName, asOfDate, fullSnapshot ? 'snapshot' : 'upsert']);
+      [
+        sourceId,
+        jurisdiction,
+        sourceName,
+        asOfDate,
+        fullSnapshot ? "snapshot" : "upsert",
+      ],
+    );
     runId = run.rows[0].id;
-    await client.query('BEGIN');
+    await client.query("BEGIN");
     try {
       // CTAS intentionally omits live-table constraints/defaults. A primary key rejects
       // duplicate source IDs both within a batch and across batches.
       await client.query(`CREATE TEMP TABLE parcel_stage ON COMMIT DROP AS
         SELECT jurisdiction, parcel_id, raw_address, normalized_address, city, state, zip,
           owner_name, land_use, centroid, geom, raw_payload, updated_at FROM parcels WITH NO DATA`);
-      await client.query('ALTER TABLE parcel_stage ADD PRIMARY KEY (parcel_id)');
+      await client.query(
+        "ALTER TABLE parcel_stage ADD PRIMARY KEY (parcel_id)",
+      );
       let count = 0;
       let batch: ParcelRow[] = [];
       for await (const row of rows) {
-        if (!row.parcelId.trim() || row.jurisdiction !== jurisdiction) throw new Error('Invalid parcel identity or jurisdiction');
+        if (!row.parcelId.trim() || row.jurisdiction !== jurisdiction) {
+          throw new Error("Invalid parcel identity or jurisdiction");
+        }
         batch.push(row);
         count++;
         if (batch.length === 500) {
@@ -111,8 +134,11 @@ export async function importParcels(
         }
       }
       await flushBatch(client, batch);
-      if (fullSnapshot && count === 0) throw new Error('Refusing to publish an empty full snapshot');
-      await client.query(`INSERT INTO parcels (
+      if (fullSnapshot && count === 0) {
+        throw new Error("Refusing to publish an empty full snapshot");
+      }
+      await client.query(
+        `INSERT INTO parcels (
         jurisdiction, parcel_id, raw_address, normalized_address, city, state, zip,
         owner_name, land_use, centroid, geom, raw_payload, updated_at,
         source_id, ingestion_run_id, first_seen_at, last_seen_at, is_active
@@ -125,29 +151,41 @@ export async function importParcels(
         owner_name = EXCLUDED.owner_name, land_use = EXCLUDED.land_use,
         centroid = EXCLUDED.centroid, geom = EXCLUDED.geom, raw_payload = EXCLUDED.raw_payload,
         updated_at = now(), last_seen_at = now(), ingestion_run_id = EXCLUDED.ingestion_run_id,
-        is_active = true`, [sourceId, runId]);
+        is_active = true`,
+        [sourceId, runId],
+      );
       if (fullSnapshot) {
-        await client.query(`UPDATE parcels SET is_active = false, updated_at = now()
+        await client.query(
+          `UPDATE parcels SET is_active = false, updated_at = now()
           WHERE source_id = $1 AND is_active
-            AND NOT EXISTS (SELECT 1 FROM parcel_stage s WHERE s.parcel_id = parcels.parcel_id)`, [sourceId]);
+            AND NOT EXISTS (SELECT 1 FROM parcel_stage s WHERE s.parcel_id = parcels.parcel_id)`,
+          [sourceId],
+        );
       }
-      await client.query(`UPDATE ingestion_runs SET status = 'succeeded', completed_at = clock_timestamp(),
-        row_count = $2 WHERE id = $1`, [runId, count]);
-      await client.query('COMMIT');
+      await client.query(
+        `UPDATE ingestion_runs SET status = 'succeeded', completed_at = clock_timestamp(),
+        row_count = $2 WHERE id = $1`,
+        [runId, count],
+      );
+      await client.query("COMMIT");
       return count;
     } catch (error) {
-      await client.query('ROLLBACK');
+      await client.query("ROLLBACK");
       throw error;
     }
   } catch (error) {
     if (runId) {
       // If COMMIT succeeded but its acknowledgement was lost, do not relabel success.
-      await client.query(`UPDATE ingestion_runs SET status = 'failed', completed_at = clock_timestamp(),
+      await client.query(
+        `UPDATE ingestion_runs SET status = 'failed', completed_at = clock_timestamp(),
         error_message = $2 WHERE id = $1 AND status = 'running'`,
-        [runId, error instanceof Error ? error.message : String(error)]);
+        [runId, error instanceof Error ? error.message : String(error)],
+      );
     }
     throw error;
   } finally {
-    await client.query('SELECT pg_advisory_unlock(hashtext($1))', [`parcels:${sourceKey}`]);
+    await client.query("SELECT pg_advisory_unlock(hashtext($1))", [
+      `parcels:${sourceKey}`,
+    ]);
   }
 }
